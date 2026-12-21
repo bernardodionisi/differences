@@ -319,16 +319,23 @@ def diff_att_if(
         diff_influence_func = np.zeros(shape=(n,))
         first_idxs, second_idxs = get_sample_idxs(sample_masks)
 
+        # each sample's influence function is scaled to its own size, the
+        # standard errors divide by the size of the combined sample: rescale by
+        # n / n_sample so that the variance of the difference is the sum of the
+        # two variances (the samples are independent)
+        first_scale = n / len(first_idxs)
+        second_scale = n / len(second_idxs)
+
         if issparse(first_nt.influence_func):
-            diff_influence_func[
-                first_idxs
-            ] = first_nt.influence_func.todense().flatten()
+            diff_influence_func[first_idxs] = (
+                    first_scale * np.asarray(first_nt.influence_func.todense()).flatten()
+            )
             diff_influence_func[second_idxs] = (
-                    -1 * second_nt.influence_func.todense().flatten()
+                    -second_scale * np.asarray(second_nt.influence_func.todense()).flatten()
             )
         else:
-            diff_influence_func[first_idxs] = first_nt.influence_func
-            diff_influence_func[second_idxs] = -1 * second_nt.influence_func
+            diff_influence_func[first_idxs] = first_scale * np.ravel(first_nt.influence_func)
+            diff_influence_func[second_idxs] = -second_scale * np.ravel(second_nt.influence_func)
 
         # # todo: check that the above gives the same result as the commented out code
         # if issparse(first_nt.influence_func):
@@ -618,7 +625,7 @@ def resize_sample_masks(
     data_mask = first_mask | second_mask
 
     # whether the 2 samples make up the full sample
-    if not np.alltrue(data_mask):
+    if not np.all(data_mask):
         second_mask_int = second_mask.astype(int)
         second_mask_int[second_mask] = 2
 
